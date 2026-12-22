@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, design-v2]
+    branches: [main, design-v2, design-v2-noframe]
   workflow_dispatch:
 
 permissions:
@@ -31,11 +31,17 @@ jobs:
           ref: design-v2
           path: site-v2
 
+      - name: Check out design-v2-noframe
+        uses: actions/checkout@v4
+        with:
+          ref: design-v2-noframe
+          path: site-v2-noframe
+
       - name: Assemble combined site
         run: |
           set -euo pipefail
           rm -rf _site
-          mkdir -p _site/v2
+          mkdir -p _site/v2 _site/v2-no-frame
 
           # main: GitHub Pages used to publish main:/docs, so keep publishing docs/
           # when it exists; otherwise publish main's root.
@@ -57,11 +63,23 @@ jobs:
           rsync -a --exclude='.git' --exclude='.github' --exclude='node_modules' \
             --exclude='checks' --exclude='.env*' "$V2"/ _site/v2/
 
-          touch _site/.nojekyll _site/v2/.nojekyll
+          # design-v2-noframe: static files live at the branch root.
+          if [ -f site-v2-noframe/docs/index.html ] && [ ! -f site-v2-noframe/index.html ]; then
+            NF=site-v2-noframe/docs
+          else
+            NF=site-v2-noframe
+          fi
+          echo "v2-no-frame source: $NF"
+          rsync -a --exclude='.git' --exclude='.github' --exclude='node_modules' \
+            --exclude='checks' --exclude='.env*' "$NF"/ _site/v2-no-frame/
+
+          touch _site/.nojekyll _site/v2-no-frame/.nojekyll _site/v2/.nojekyll
           test -f _site/index.html
           test -f _site/v2/index.html
+          test -f _site/v2-no-frame/index.html
           echo "--- _site ---"; ls -la _site
           echo "--- _site/v2 ---"; ls -la _site/v2
+          echo "--- _site/v2-no-frame ---"; ls -la _site/v2-no-frame
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
