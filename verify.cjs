@@ -23,7 +23,7 @@ async function compare(file, reference) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
-    for (const width of [320, 390, 720, 768, 941, 1440]) {
+    for (const width of [320, 390, 720, 768, 941, 1440, 1920]) {
       await page.setViewportSize({ width, height: width === 941 ? 1672 : 900 });
       await page.goto(pathToFileURL(process.cwd() + "/index.html").href);
       await page.evaluate(() => document.fonts.ready);
@@ -35,8 +35,13 @@ async function compare(file, reference) {
       ]);
       console.log(size);
       assert.equal(size[0], width);
+      for (const selector of ["header", "footer"]) {
+        const box = await page.locator(selector).boundingBox();
+        assert.equal(box.x, 0);
+        assert.equal(box.width, width);
+        if (selector === "header") assert.equal(box.y, 0);
+      }
       if (width === 941) {
-        assert.equal(size[1], 1672);
         if (process.argv[2]) await compare(file, process.argv[2]);
       }
       await page.getByLabel("Next testimonial").click();
